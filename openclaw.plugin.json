@@ -1,0 +1,109 @@
+{
+  "id": "advisor-ext",
+  "name": "Clawdvisor: independent review and consult",
+  "description": "Independent-model watchdog reviews and an on-demand consult_advisor tool with owner-configured model ranks.",
+  "activation": {
+    "onStartup": true
+  },
+  "enabledByDefault": false,
+  "toolMetadata": {
+    "consult_advisor": {
+      "optional": true,
+      "catalogMode": "direct-only"
+    }
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "watchdog",
+          "tool",
+          "both"
+        ]
+      },
+      "reviewModel": {
+        "type": "string",
+        "description": "Explicit provider/model id. Unset or blank disables watchdog reviews."
+      },
+      "claudeBin": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Trusted Claude CLI executable; defaults in code to claude on PATH."
+      },
+      "reviewReasoning": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Optional provider-supported reasoning value; omitted from requests when unset."
+      },
+      "everyMinutes": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1440
+      },
+      "everyToolCalls": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000
+      },
+      "sessionKeys": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "selftest": {
+        "type": "boolean"
+      },
+      "defaultOn": {
+        "type": "boolean"
+      },
+      "excludePatterns": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": [
+          ":group:"
+        ]
+      },
+      "logSessionKey": {
+        "type": "string",
+        "description": "Deprecated and ignored; reviews are audited via structured log lines. Retained through 0.2.x."
+      },
+      "advisorModels": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Ordered advisor chain; empty unless configured. claude-cli selects the restricted Claude CLI route."
+      },
+      "modelRanks": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "number"
+        },
+        "description": "Owner rank table. Advisor rank must be >= main model rank; unknown main model hides the tool."
+      },
+      "toolTimeoutMs": {
+        "type": "integer",
+        "minimum": 1000,
+        "maximum": 85000
+      },
+      "maxCallsPerRun": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100,
+        "description": "Code default 5; 0 means unlimited and can incur unbounded per-run cost."
+      }
+    }
+  },
+  "contracts": {
+    "tools": [
+      "consult_advisor"
+    ]
+  }
+}
