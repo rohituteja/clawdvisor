@@ -163,7 +163,6 @@ const HELP_TEXT = [
   "  --no-session-persistence    Disable session persistence",
   "  --setting-sources <sources> Comma-separated list of setting sources to load",
   "  --mcp-config <configs...>   Load MCP servers from JSON strings",
-  "  --bare                      Minimal mode: no ambient settings",
   "",
 ].join("\n");
 
@@ -225,7 +224,7 @@ test("claudeBin propagates; hardened argv, env allowlist, and transcript-on-stdi
     const calls = await readLog(dir);
     assert.equal(calls.length, 2, "preflight --help + one consult");
     assert.deepEqual(calls[0].argv, ["--help"]);
-    assert.deepEqual(calls[1].argv, ["-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "", "--mcp-config", '{"mcpServers":{}}', "--bare"]);
+    assert.deepEqual(calls[1].argv, ["-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "", "--mcp-config", '{"mcpServers":{}}']);
     assert.ok(calls[1].stdinHead.includes("You are an advisor reading this conversation"), calls[1].stdinHead);
     assert.ok(calls[1].stdinLen > 100, "transcript must reach stdin");
     assert.ok(calls[1].env.includes("PATH"), "child needs PATH");

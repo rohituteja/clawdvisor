@@ -20,7 +20,7 @@ Two triggers, one engine:
 Install the package, then enable it explicitly in the gateway config. Installing does not grant any permission:
 
 ```bash
-openclaw plugins install clawhub:clawdvisor@0.2.0
+openclaw plugins install clawhub:clawdvisor@0.2.1
 ```
 
 The plugin ships `enabledByDefault: false`; nothing runs until the owner enables the entry and grants the permissions below.
@@ -119,8 +119,8 @@ Failures never block the agent loop. An unknown main-model rank hides the tool e
 - The **watchdog** sends a clipped, escaped transcript of the tracked session (user rows, assistant rows, tool results) to the configured `reviewModel`. The **tool** sends the same shape of transcript, with a larger budget, to each advisor in the chain until one answers.
 - Conversation content is **untrusted evidence** and is **not secret-masked**. Assume anything visible in the session — tool output, file excerpts, fetched web pages — can reach every configured advisor model. Exclude sensitive sessions via `sessionKeys`/`excludePatterns`, and never publish real logs.
 - Gateway logs include session keys (they contain channel user ids); they stay on your machine.
-- The **`claude-cli` route spawns a process** (`claude -p`, prompt on stdin, argv array, no shell) with hardening enforced in code: `--tools ""`, `--strict-mcp-config`, `--no-session-persistence`, `--setting-sources ""`, `--mcp-config '{"mcpServers":{}}'`, `--bare`, and an environment allowlist limited to `PATH`, `HOME`, `LANG`, `ANTHROPIC_API_KEY`. Before any transcript is written to the child's stdin, the plugin verifies the executable's `--help` declares every required flag; verification failure fails the route closed.
-- `--bare` skips ordinary settings, plugins, memory and hooks, but **org-managed hooks are outside this plugin's control**; verify their behavior on your installation before enabling the route. No claim is made of universal secret redaction, zero disk writes by the CLI, or protection from managed hooks.
+- The **`claude-cli` route spawns a process** (`claude -p`, prompt on stdin, argv array, no shell) with hardening enforced in code: `--tools ""`, `--strict-mcp-config`, `--no-session-persistence`, `--setting-sources ""`, `--mcp-config '{"mcpServers":{}}'`, and an environment allowlist limited to `PATH`, `HOME`, `LANG`, `ANTHROPIC_API_KEY`. Before any transcript is written to the child's stdin, the plugin verifies the executable's `--help` declares every required flag; verification failure fails the route closed.
+- `--setting-sources ""` makes the child skip ambient settings, plugins, memory and hooks, but **org-managed hooks are outside this plugin's control**; verify their behavior on your installation before enabling the route. No claim is made of universal secret redaction, zero disk writes by the CLI, or protection from managed hooks.
 
 ## Costs and limits
 

@@ -253,6 +253,9 @@ function claudeSpawn(bin, args, input, timeoutMs, signal, env) {
 }
 
 // Hardened argv for every transcript-bearing call. Empty argv elements are load-bearing.
+// Ambient hooks/settings are already blocked by --setting-sources ""; --bare is deliberately
+// NOT used: it skips OAuth/subscription credential loading, so subscription-auth installs
+// would report "Not logged in" (verified 2026-12-10).
 const CLAUDE_ARGS = [
   "-p",
   "--tools", "",
@@ -260,7 +263,6 @@ const CLAUDE_ARGS = [
   "--no-session-persistence",
   "--setting-sources", "",
   "--mcp-config", '{"mcpServers":{}}',
-  "--bare",
 ];
 const CLAUDE_REQUIRED_FLAGS = [
   "--tools",
@@ -268,7 +270,6 @@ const CLAUDE_REQUIRED_FLAGS = [
   "--no-session-persistence",
   "--setting-sources",
   "--mcp-config",
-  "--bare",
 ];
 const CLAUDE_CAP_TTL_MS = 15 * 60_000;
 /** claudeBin -> { ok: true, at: ms }. Successful capability checks per executable; revalidated after TTL, dropped on any spawn failure. */

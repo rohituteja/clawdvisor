@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- Fix: `--bare` prevented the Claude Code CLI from loading OAuth/subscription credentials, making
+  the `claude-cli` advisor rank unavailable ("Not logged in") on subscription-auth installs.
+  Ambient settings/hooks remain blocked via `--setting-sources ""`; capability preflight and the
+  environment allowlist are unchanged.
+
 ## 0.2.0
 
 - Prepare the first public package with explicit compatibility and runtime dependency metadata.
