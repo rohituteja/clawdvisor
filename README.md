@@ -116,7 +116,7 @@ Failures never block the agent loop. An unknown main-model rank hides the tool e
 
 ## Data flow and permissions
 
-- The **watchdog** sends a clipped, escaped transcript of the tracked session (user rows, assistant rows, tool results) to the configured `reviewModel`. The **tool** sends the same shape of transcript, with a larger budget, to each advisor in the chain until one answers.
+- The **watchdog** sends a structured, escaped transcript of the tracked session to the configured `reviewModel`: whole call/result groups for the most recent tool calls (up to 10), plus the pinned first and last user requests, assembled within a 24,000-char budget. The **tool** sends the same shape of transcript, with a larger budget, to each advisor in the chain until one answers.
 - Conversation content is **untrusted evidence** and is **not secret-masked**. Assume anything visible in the session — tool output, file excerpts, fetched web pages — can reach every configured advisor model. Exclude sensitive sessions via `sessionKeys`/`excludePatterns`, and never publish real logs.
 - Gateway logs include session keys (they contain channel user ids); they stay on your machine.
 - The **`claude-cli` route spawns a process** (`claude -p`, prompt on stdin, argv array, no shell) with hardening enforced in code: `--tools ""`, `--strict-mcp-config`, `--no-session-persistence`, `--setting-sources ""`, `--mcp-config '{"mcpServers":{}}'`, and an environment allowlist limited to `PATH`, `HOME`, `LANG`, `ANTHROPIC_API_KEY`. Before any transcript is written to the child's stdin, the plugin verifies the executable's `--help` declares every required flag; verification failure fails the route closed.
@@ -128,7 +128,7 @@ Approximate selection budgets (characters ÷ 4; prompts, output, and provider-si
 
 | Path | Selection budget | Approx. tokens |
 | --- | --- | --- |
-| Watchdog review (per review) | 60,000 chars | ≈ 15,000 |
+| Watchdog review (per review) | 24,000 chars | ≈ 6,000 |
 | `consult_advisor` (per call) | 240,000 chars | ≈ 60,000 |
 
 - Per-run cap `maxCallsPerRun` defaults to 5; `0` is unlimited by design.
@@ -144,6 +144,6 @@ Common symptoms: tool invisible to the model → `tools.alsoAllow` grant; tool h
 
 ## Attribution and maintenance
 
-Derived from OpenClaw's bundled advisor, including its review instructions. Copyright (c) 2026 OpenClaw Foundation. Distributed under the MIT License (see `LICENSE`).
+Adapted from OpenClaw's bundled advisor; the review instructions have since diverged and are maintained here. Copyright (c) 2026 OpenClaw Foundation. Distributed under the MIT License (see `LICENSE`).
 
-Compatibility policy: the `openclaw.compat` metadata in `package.json` records the tested gateway baseline (2026.12.4). Breaking plugin-API changes upstream will be tracked in minors; the review text follows the bundled advisor's wording where practical.
+Compatibility policy: the `openclaw.compat` metadata in `package.json` records the tested gateway baseline (2026.12.4). Breaking plugin-API changes upstream will be tracked in minors; the watchdog prompt is versioned with this package.

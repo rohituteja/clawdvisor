@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.2
+
+- Feature: evidence-first watchdog review instructions (prompt v2), replacing the bundled advisor wording.
+- Feature: watchdog renderer (renderer v3) sends whole call/result groups for the last ≤10 tool calls,
+  pins the first and last user requests (6,000-char clip), marks pending and orphaned calls, and
+  assembles the transcript within a 24,000-char budget (was 60,000). On a 45-window held-out corpus:
+  seeded-error detection 6/18 → 14/18 (glm-5.4) and 15/18 (deepseek-1214), false steers 6 → 3,
+  per-review input cost ~5x lower.
+- Known limitation: individual transcript rows are no longer clipped. If the newest call/result group
+  alone exceeds the remaining budget (~11.7k chars), the watchdog review falls back to the pinned
+  requests with recent evidence omitted (fail-quiet: no false steer, reduced detection on very large
+  turns). Row-level clipping and a re-run of the evaluation are planned for 0.2.3.
+
 ## 0.2.1
 
 - Fix: `--bare` prevented the Claude Code CLI from loading OAuth/subscription credentials, making
