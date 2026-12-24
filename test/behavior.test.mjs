@@ -347,3 +347,27 @@ test("ignoreAgents: by agent id or bot account, no reviews and no consult tool",
   assert.deepEqual(seen("agent:other:imessage:direct:1"), [true, true]);
   assert.deepEqual(seen("agent:main:trading-notes"), [true, true]);
 });
+
+const DEFAULTS = { advisorModels: ["example/advisor"], modelRanks: { "example/main-model": 10, "example/advisor": 20 } };
+const GROUP = "agent:main:telegram:group:1";
+const toolFor = (h, sessionKey) => h.toolFactory({ sessionKey, runId: "r", activeModel: { modelRef: "example/main-model" }, agentId: "main" });
+
+test("consult_advisor honours excludePatterns and ignoreAgents, and stays in normal sessions by default", () => {
+  const h = makeHost({ ...DEFAULTS });
+  assert.equal(toolFor(h, GROUP), null);
+  assert.ok(toolFor(h, "agent:main:telegram:direct:1"));
+  assert.equal(toolFor(makeHost({ ...DEFAULTS, ignoreAgents: ["trading"] }), "agent:trading:main"), null);
+  assert.ok(toolFor(makeHost({ ...DEFAULTS, excludePatterns: [] }), GROUP));
+});
+
+test("consult execute re-checks exclusions after a config reload: no transcript read, no provider call", async () => {
+  const config = { ...DEFAULTS, excludePatterns: [] };
+  const h = makeHost(config);
+  const tool = toolFor(h, GROUP);
+  config.excludePatterns = [":group:"];
+  h.messages = [{ role: "user", content: "do the thing" }];
+  const res = await tool.execute("call-1", {}, undefined);
+  assert.equal(res.details.error, "session_excluded");
+  assert.equal(h.calls.messages.length, 0);
+  assert.equal(h.calls.llm.length, 0);
+});

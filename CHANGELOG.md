@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+
+- Fix: `consult_advisor` ignored `excludePatterns`, so an excluded session could still send its transcript to an advisor model.
+- Behaviour change: `consult_advisor` is no longer offered in excluded sessions, which by default means group chats (`:group:` keys).
+
 ## 0.2.3
 
 - Feature: `ignoreAgents` lists agents or bot accounts to leave alone by name: no reviews, no consult tool.

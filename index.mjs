@@ -447,16 +447,15 @@ export default definePluginEntry({
       return false;
     }
 
-    // Name = agent id or bot account, from "agent:<id>:<channel>:<account>:...".
-    const isIgnored = (key, c) => {
+    // Gates both halves. ignoreAgents name = agent id or bot account, from "agent:<id>:<channel>:<account>:...".
+    const isExcluded = (key, c) => {
       const [, id, , account] = key.toLowerCase().split(":");
-      return c.ignoreAgents.some((n) => n === id || n === account);
+      return c.ignoreAgents.some((n) => n === id || n === account) || c.excludePatterns.some((p) => key.includes(p));
     };
 
-    // defaultOn=true tracks every session except ignored agents and excludePatterns; otherwise allowlist minus those.
+    // defaultOn=true tracks every session that is not excluded; otherwise allowlist minus excluded.
     const isTracked = (key, c) => {
-      if (isIgnored(key, c)) return false;
-      if (c.excludePatterns.some((p) => key.includes(p))) return false;
+      if (isExcluded(key, c)) return false;
       return c.defaultOn ? true : c.sessionKeys.includes(key);
     };
 
@@ -665,6 +664,7 @@ export default definePluginEntry({
     async function consultTool(tc, toolCallId, params, signal) {
       const c = cfg();
       const sessionKey = tc.sessionKey;
+      if (isExcluded(sessionKey, c)) return render(unavailable("session_excluded")); // config may have changed since the tool was built
       const runId = tc.runId ?? sessionKey;
       let run = runs.get(runId);
       if (!run) {
@@ -739,7 +739,7 @@ export default definePluginEntry({
     api.registerTool(
       (tc) => {
         const c = cfg();
-        if (c.mode === "watchdog" || tc?.backgroundRun || !tc?.sessionKey || isIgnored(tc.sessionKey, c)) return null;
+        if (c.mode === "watchdog" || tc?.backgroundRun || !tc?.sessionKey || isExcluded(tc.sessionKey, c)) return null;
         if (!chainFor(c, tc.activeModel, false, tc.agentId)?.length) return null;
         return {
           name: TOOL_NAME,

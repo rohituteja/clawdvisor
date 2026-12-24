@@ -20,7 +20,7 @@ Two triggers, one engine:
 Install the package, then enable it explicitly in the gateway config. Installing does not grant any permission:
 
 ```bash
-openclaw plugins install clawhub:clawdvisor@0.2.3
+openclaw plugins install clawhub:@rohituteja/clawdvisor@0.2.4
 ```
 
 The plugin ships `enabledByDefault: false`; nothing runs until the owner enables the entry and grants the permissions below.
@@ -84,10 +84,10 @@ Defaults live in the code, not in the manifest schema. Live config edits apply o
 | `reviewReasoning` | string | unset | Optional reasoning value (e.g. `high`) sent to provider models. Omitted from requests when unset. Set it to a value your provider supports. |
 | `everyMinutes` | int 0–1440 | `30` | Watchdog review interval. `0` disables time triggers. |
 | `everyToolCalls` | int 0–1000 | `0` | Review after N tool calls. `0` disables. Setting both intervals to `0` means no watchdog reviews. |
-| `sessionKeys` | string[] | `[]` | Allowlist of session keys to track, e.g. `agent:main:<channel>:direct:<id>`. |
+| `sessionKeys` | string[] | `[]` | Allowlist of session keys to track, e.g. `agent:main:<channel>:direct:<id>`. Limits automatic reviews only, not `consult_advisor`. |
 | `defaultOn` | boolean | `false` | When true, track every session except those matching `excludePatterns`. |
 | `ignoreAgents` | string[] | `[]` | Agents to leave alone, by name, e.g. `["trading"]`. Matches the agent id or the bot account in `agent:<id>:<channel>:<account>:...`. Ignored agents get no reviews and no `consult_advisor` tool. |
-| `excludePatterns` | string[] | `[":group:"]` | Substring patterns excluded from tracking. The default keeps group chats out of reviews. |
+| `excludePatterns` | string[] | `[":group:"]` | Session-key substrings to leave alone: no reviews and no `consult_advisor` tool. The default matches group chats (`:group:`), not channel rooms (`:channel:`). |
 | `logSessionKey` | string | — | **Deprecated and ignored**; retained through 0.2.x for config compatibility. Reviews are audited via structured log lines. |
 | `advisorModels` | string[] | `[]` | Ordered consult chain. Provider ids and/or the sentinel `claude-cli`. Empty means the tool has no eligible advisor. |
 | `modelRanks` | object | `{}` | Owner rank table: `provider/modelId -> number`. An advisor qualifies when its rank ≥ the main model's rank. An unranked main model hides the tool. |
@@ -111,14 +111,14 @@ Copy the exact `provider/model` id of the main model into `modelRanks`, then eac
 
 - **advised** — guidance text; apply it unless a specific tool result contradicts it.
 - **declined** — the advisor had nothing concrete to add; continue.
-- **unavailable** — no eligible model, timeout, provider failure, or unparseable reply. Continue without advice; do not retry in the same turn.
+- **unavailable** — no eligible model, excluded session, timeout, provider failure, or unparseable reply. Continue without advice; do not retry in the same turn.
 
 Failures never block the agent loop. An unknown main-model rank hides the tool entirely.
 
 ## Data flow and permissions
 
 - The **watchdog** sends a structured, escaped transcript of the tracked session to the configured `reviewModel`: whole call/result groups for the most recent tool calls (up to 10), plus the pinned first and last user requests, assembled within a 24,000-char budget. The **tool** sends the same shape of transcript, with a larger budget, to each advisor in the chain until one answers.
-- Conversation content is **untrusted evidence** and is **not secret-masked**. Assume anything visible in the session — tool output, file excerpts, fetched web pages — can reach every configured advisor model. Exclude sensitive sessions via `sessionKeys`/`excludePatterns`, and never publish real logs.
+- Conversation content is **untrusted evidence** and is **not secret-masked**. Assume anything visible in the session — tool output, file excerpts, fetched web pages — can reach every configured advisor model. Exclude sensitive sessions via `excludePatterns`/`ignoreAgents` (`sessionKeys` does not limit `consult_advisor`), and never publish real logs. Exclusions match the session key only, so a session with its own key, such as a subagent started from an excluded chat, is not covered.
 - Gateway logs include session keys (they contain channel user ids); they stay on your machine.
 - The **`claude-cli` route spawns a process** (`claude -p`, prompt on stdin, argv array, no shell) with hardening enforced in code: `--tools ""`, `--strict-mcp-config`, `--no-session-persistence`, `--setting-sources ""`, `--mcp-config '{"mcpServers":{}}'`, and an environment allowlist limited to `PATH`, `HOME`, `LANG`, `ANTHROPIC_API_KEY`. Before any transcript is written to the child's stdin, the plugin verifies the executable's `--help` declares every required flag; verification failure fails the route closed.
 - `--setting-sources ""` makes the child skip ambient settings, plugins, memory and hooks, but **org-managed hooks are outside this plugin's control**; verify their behavior on your installation before enabling the route. No claim is made of universal secret redaction, zero disk writes by the CLI, or protection from managed hooks.
@@ -141,7 +141,7 @@ Approximate selection budgets (characters ÷ 4; prompts, output, and provider-si
 
 Enable `"selftest": true` to run t1–t6 at service start. Meanings: t1 transcript read access, t2 review-model reachability (SKIPs while `reviewModel` is unset), t3 steering (always SKIP at start — needs a live run; verify the log line `advisor-ext: correction steered` during a long turn), t4 parser fixtures, t5 rank-table sanity (needs at least one main-model id in `modelRanks` that is not itself an advisor), t6 advisor availability. For `claude-cli`, t6 runs `claude --version`: it proves the executable is present, not that isolation holds. Selftests that ping models are billable; `--version` is not. The test suite in `test/` runs under `node --test` with a stub SDK and needs no gateway.
 
-Common symptoms: tool invisible to the model → `tools.alsoAllow` grant; tool hidden at runtime → main model missing from `modelRanks` (check the warn line); reviews never fire → check `mode`, `sessionKeys`/`defaultOn`, intervals; `no_eligible_model` → advisor ranks below main, or empty chain.
+Common symptoms: tool invisible to the model → `tools.alsoAllow` grant; tool hidden at runtime → session excluded, or main model missing from `modelRanks` (check the warn line); reviews never fire → check `mode`, `sessionKeys`/`defaultOn`, intervals; `no_eligible_model` → advisor ranks below main, or empty chain.
 
 ## Attribution and maintenance
 
