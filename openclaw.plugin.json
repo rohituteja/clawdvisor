@@ -69,6 +69,14 @@
           ":group:"
         ]
       },
+      "ignoreAgents": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Agents or bot accounts to leave alone, by name, e.g. [\"trading\"]. No reviews and no consult_advisor tool."
+      },
       "logSessionKey": {
         "type": "string",
         "description": "Deprecated and ignored; reviews are audited via structured log lines. Retained through 0.2.x."

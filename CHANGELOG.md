@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Feature: `ignoreAgents` lists agents or bot accounts to leave alone by name: no reviews, no consult tool.
+
 ## 0.2.2
 
 - Feature: evidence-first watchdog review instructions (prompt v2), replacing the bundled advisor wording.
@@ -11,7 +15,7 @@
 - Known limitation: individual transcript rows are no longer clipped. If the newest call/result group
   alone exceeds the remaining budget (~11.7k chars), the watchdog review falls back to the pinned
   requests with recent evidence omitted (fail-quiet: no false steer, reduced detection on very large
-  turns). Row-level clipping and a re-run of the evaluation are planned for 0.2.3.
+  turns). Row-level clipping and a re-run of the evaluation are planned for a later release.
 
 ## 0.2.1
 

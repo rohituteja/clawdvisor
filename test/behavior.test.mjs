@@ -30,7 +30,7 @@ function makeHost(config) {
     runContext: { setRunContext: () => {}, getRunContext: () => undefined },
     registerTool: (factory) => { api.toolFactory = factory; },
     registerService: (svc) => { api.service = svc; },
-    on: () => {},
+    on: (name, fn) => { (api.hooks ??= {})[name] = fn; },
     registerRuntimeLifecycle: () => {},
     agent: { events: { registerAgentEventSubscription: (sub) => { api.events = sub; } } },
     messages: [],
@@ -330,4 +330,20 @@ test("config: legacy logSessionKey accepted with deprecation warn; code defaults
   h3.start();
   const explicit = h3.logs.info.find((m) => m.includes("started mode="));
   assert.equal(explicit, bare, "defaults are identical with and without schema defaults applied");
+});
+
+test("ignoreAgents: by agent id or bot account, no reviews and no consult tool", () => {
+  const h = makeHost({ ...RANKED, defaultOn: true, ignoreAgents: ["Trading"] });
+  const tracked = [];
+  h.runContext.setRunContext = (r) => tracked.push(r.value.sessionKey);
+  const seen = (sessionKey) => {
+    h.hooks.before_agent_reply({}, { sessionKey, runId: "r", trigger: "user" });
+    const tool = h.toolFactory({ sessionKey, runId: "r", activeModel: { modelRef: "example/main-model" }, agentId: "main" });
+    return [tracked.includes(sessionKey), tool !== null];
+  };
+  assert.deepEqual(seen("agent:trading:main"), [false, false]);
+  assert.deepEqual(seen("agent:main:telegram:trading:direct:1"), [false, false]);
+  assert.deepEqual(seen("agent:main:telegram:direct:1"), [true, true]);
+  assert.deepEqual(seen("agent:other:imessage:direct:1"), [true, true]);
+  assert.deepEqual(seen("agent:main:trading-notes"), [true, true]);
 });

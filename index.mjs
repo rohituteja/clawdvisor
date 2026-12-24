@@ -426,6 +426,7 @@ export default definePluginEntry({
         defaultOn: c.defaultOn === true,
         excludePatterns: Array.isArray(c.excludePatterns)
           ? strList(c.excludePatterns) : [":group:"],
+        ignoreAgents: strList(c.ignoreAgents).map((n) => n.trim().toLowerCase()).filter(Boolean),
         logSessionKey: typeof c.logSessionKey === "string" ? c.logSessionKey.trim() : "",
         advisorModels: advisors.length ? advisors : DEFAULT_ADVISORS,
         modelRanks: ranks,
@@ -446,8 +447,15 @@ export default definePluginEntry({
       return false;
     }
 
-    // defaultOn=true tracks every session except keys matching excludePatterns; otherwise allowlist minus excludes.
+    // Name = agent id or bot account, from "agent:<id>:<channel>:<account>:...".
+    const isIgnored = (key, c) => {
+      const [, id, , account] = key.toLowerCase().split(":");
+      return c.ignoreAgents.some((n) => n === id || n === account);
+    };
+
+    // defaultOn=true tracks every session except ignored agents and excludePatterns; otherwise allowlist minus those.
     const isTracked = (key, c) => {
+      if (isIgnored(key, c)) return false;
       if (c.excludePatterns.some((p) => key.includes(p))) return false;
       return c.defaultOn ? true : c.sessionKeys.includes(key);
     };
@@ -731,7 +739,7 @@ export default definePluginEntry({
     api.registerTool(
       (tc) => {
         const c = cfg();
-        if (c.mode === "watchdog" || tc?.backgroundRun || !tc?.sessionKey) return null;
+        if (c.mode === "watchdog" || tc?.backgroundRun || !tc?.sessionKey || isIgnored(tc.sessionKey, c)) return null;
         if (!chainFor(c, tc.activeModel, false, tc.agentId)?.length) return null;
         return {
           name: TOOL_NAME,
@@ -851,7 +859,7 @@ export default definePluginEntry({
         const c = cfg();
         watchdogReady(c);
         log(
-          `started mode=${c.mode} model=${c.reviewModel} everyMinutes=${c.everyMinutes} everyToolCalls=${c.everyToolCalls} tracking=${c.defaultOn ? "default-on" : `allowlist(${c.sessionKeys.length})`} excludes=${c.excludePatterns.length} advisors=[${c.advisorModels.join(", ")}] toolTimeoutMs=${c.toolTimeoutMs} maxCallsPerRun=${c.maxCallsPerRun}${c.mode !== "tool" && !c.defaultOn && !c.sessionKeys.length ? " (watchdog inert: no sessionKeys allowlisted)" : ""}`,
+          `started mode=${c.mode} model=${c.reviewModel} everyMinutes=${c.everyMinutes} everyToolCalls=${c.everyToolCalls} tracking=${c.defaultOn ? "default-on" : `allowlist(${c.sessionKeys.length})`} excludes=${c.excludePatterns.length} ignoring=[${c.ignoreAgents.join(", ")}] advisors=[${c.advisorModels.join(", ")}] toolTimeoutMs=${c.toolTimeoutMs} maxCallsPerRun=${c.maxCallsPerRun}${c.mode !== "tool" && !c.defaultOn && !c.sessionKeys.length ? " (watchdog inert: no sessionKeys allowlisted)" : ""}`,
         );
         if (c.mode !== "tool" && c.everyMinutes === 0 && c.everyToolCalls === 0)
           warn("both everyToolCalls and everyMinutes are 0, so no watchdog reviews will run");

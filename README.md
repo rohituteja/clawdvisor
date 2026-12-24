@@ -20,7 +20,7 @@ Two triggers, one engine:
 Install the package, then enable it explicitly in the gateway config. Installing does not grant any permission:
 
 ```bash
-openclaw plugins install clawhub:clawdvisor@0.2.1
+openclaw plugins install clawhub:clawdvisor@0.2.3
 ```
 
 The plugin ships `enabledByDefault: false`; nothing runs until the owner enables the entry and grants the permissions below.
@@ -86,6 +86,7 @@ Defaults live in the code, not in the manifest schema. Live config edits apply o
 | `everyToolCalls` | int 0–1000 | `0` | Review after N tool calls. `0` disables. Setting both intervals to `0` means no watchdog reviews. |
 | `sessionKeys` | string[] | `[]` | Allowlist of session keys to track, e.g. `agent:main:<channel>:direct:<id>`. |
 | `defaultOn` | boolean | `false` | When true, track every session except those matching `excludePatterns`. |
+| `ignoreAgents` | string[] | `[]` | Agents to leave alone, by name, e.g. `["trading"]`. Matches the agent id or the bot account in `agent:<id>:<channel>:<account>:...`. Ignored agents get no reviews and no `consult_advisor` tool. |
 | `excludePatterns` | string[] | `[":group:"]` | Substring patterns excluded from tracking. The default keeps group chats out of reviews. |
 | `logSessionKey` | string | — | **Deprecated and ignored**; retained through 0.2.x for config compatibility. Reviews are audited via structured log lines. |
 | `advisorModels` | string[] | `[]` | Ordered consult chain. Provider ids and/or the sentinel `claude-cli`. Empty means the tool has no eligible advisor. |

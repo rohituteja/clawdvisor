@@ -1,6 +1,6 @@
 {
   "name": "clawdvisor",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Independent-model watchdog reviews and an on-demand consult_advisor tool with owner-configured model ranks.",
   "type": "module",
   "license": "MIT",
