@@ -20,7 +20,7 @@ Two triggers, one engine:
 Install the package, then enable it explicitly in the gateway config. Installing does not grant any permission:
 
 ```bash
-openclaw plugins install clawhub:@rohituteja/clawdvisor@0.2.4
+openclaw plugins install clawhub:@rohituteja/clawdvisor@0.2.5
 ```
 
 The plugin ships `enabledByDefault: false`; nothing runs until the owner enables the entry and grants the permissions below.
@@ -139,7 +139,7 @@ Approximate selection budgets (characters ÷ 4; prompts, output, and provider-si
 
 ## Testing and troubleshooting
 
-Enable `"selftest": true` to run t1–t6 at service start. Meanings: t1 transcript read access, t2 review-model reachability (SKIPs while `reviewModel` is unset), t3 steering (always SKIP at start — needs a live run; verify the log line `advisor-ext: correction steered` during a long turn), t4 parser fixtures, t5 rank-table sanity (needs at least one main-model id in `modelRanks` that is not itself an advisor), t6 advisor availability. For `claude-cli`, t6 runs `claude --version`: it proves the executable is present, not that isolation holds. Selftests that ping models are billable; `--version` is not. The test suite in `test/` runs under `node --test` with a stub SDK and needs no gateway.
+Enable `"selftest": true` to run t1–t6 at service start. Meanings: t1 transcript read access (a FAIL with `messages=0` is normal when `gateway.roles` is set: reviews then use the running turn's messages, held in memory until the turn ends), t2 review-model reachability (SKIPs while `reviewModel` is unset), t3 steering (always SKIP at start — needs a live run; verify the log line `advisor-ext: correction steered` during a long turn), t4 parser fixtures, t5 rank-table sanity (needs at least one main-model id in `modelRanks` that is not itself an advisor), t6 advisor availability. For `claude-cli`, t6 runs `claude --version`: it proves the executable is present, not that isolation holds. Selftests that ping models are billable; `--version` is not. The test suite in `test/` runs under `node --test` with a stub SDK and needs no gateway.
 
 Common symptoms: tool invisible to the model → `tools.alsoAllow` grant; tool hidden at runtime → session excluded, or main model missing from `modelRanks` (check the warn line); reviews never fire → check `mode`, `sessionKeys`/`defaultOn`, intervals; `no_eligible_model` → advisor ranks below main, or empty chain.
 

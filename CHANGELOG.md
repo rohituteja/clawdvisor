@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.5
+
+- Fix: with `gateway.roles` set, OpenClaw returns an empty chat to a local plugin's background read, so every
+  automatic review was skipped with `empty transcript`. Reviews now fall back to the running turn's messages,
+  collected from the `llm_input` and `before_message_write` hooks.
+- Setups without `gateway.roles` are unchanged: the stored chat is still read first and wins when it is readable.
+- The collected messages stay in memory, are dropped when the turn ends, and are never collected for excluded
+  sessions or ignored agents.
+
 ## 0.2.4
 
 - Fix: `consult_advisor` ignored `excludePatterns`, so an excluded session could still send its transcript to an advisor model.

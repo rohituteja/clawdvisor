@@ -371,3 +371,46 @@ test("consult execute re-checks exclusions after a config reload: no transcript 
   assert.equal(h.calls.messages.length, 0);
   assert.equal(h.calls.llm.length, 0);
 });
+
+// gateway.roles set: the background read returns [] without an error, so reviews use the running turn's messages.
+const REVIEW = { mode: "both", everyToolCalls: 1, everyMinutes: 0, sessionKeys: ["s1"], reviewModel: "example/reviewer", selftest: false };
+const toolResult = (text) => ({ role: "toolResult", toolCallId: "t1", toolName: "exec", content: [{ type: "text", text }] });
+function runningTurn(config, sessionKey = "s1") {
+  const h = makeHost(config);
+  h.start();
+  const write = (message) => h.hooks.before_message_write({ message }, { sessionKey });
+  h.hooks.llm_input({ prompt: "context\n\nfix the build", historyMessages: [{ role: "user", content: "earlier question" }] }, { sessionKey, runId: "r1" });
+  h.events.handle(RUN_START, CTX);
+  h.events.handle(TOOL_EVENT("start", "t1"), CTX);
+  assert.equal(write({ role: "user", content: "fix the build" }), undefined, "the hook must not rewrite messages");
+  write({ role: "assistant", content: [{ type: "toolCall", id: "t1", name: "exec", arguments: { command: "make" } }] });
+  write(toolResult("build failed"));
+  h.events.handle(TOOL_EVENT("result", "t1"), CTX);
+  return h;
+}
+const sent = (h) => JSON.stringify(h.calls.llm.map((c) => c.messages));
+
+test("empty background read: the review uses the running turn's messages, prompt once", async () => {
+  const h = runningTurn(REVIEW);
+  await h.scheduler.queue[0].run();
+  assert.equal(h.calls.llm.length, 1);
+  for (const text of ["earlier question", "fix the build", "build failed"]) assert.equal(sent(h).split(text).length, 2, text);
+});
+
+test("readable stored chat still wins over the running turn's copy", async () => {
+  const h = runningTurn(REVIEW);
+  h.messages = [{ role: "user", content: "stored chat" }];
+  await h.scheduler.queue[0].run();
+  assert.ok(sent(h).includes("stored chat"));
+  assert.ok(!sent(h).includes("build failed"));
+});
+
+test("the running turn's copy is dropped at run end and never kept for excluded sessions", async () => {
+  const ended = runningTurn(REVIEW);
+  ended.events.handle({ stream: "lifecycle", runId: "r1", data: { phase: "end" } }, CTX);
+  const excluded = runningTurn({ ...REVIEW, excludePatterns: ["s1"] });
+  for (const h of [ended, excluded]) {
+    for (const job of h.scheduler.queue) await job.run();
+    assert.equal(h.calls.llm.length, 0);
+  }
+});

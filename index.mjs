@@ -37,7 +37,7 @@ const GUARDED_REASON = "active runtime does not support guarded steering";
 const GUARDED_LOG_EVERY_MS = 3_600_000;
 const FALLBACK_ERROR = /NOT_AUTHORIZED|unauthori[sz]ed|not authori[sz]ed|forbidden|not allowed|invalid|unsupported|schema|TypeError/i;
 const T1_FALLBACK =
-  'fallback: background transcript read refused/empty; build the transcript in-process from llm_input/llm_output hooks or an agent-event subscription with payload:"full"';
+  "an empty read is normal when gateway.roles is set: reviews then use the running turn's messages instead";
 
 // Evidence-first watchdog review; consultation instructions remain unchanged.
 const DEFAULT_REVIEW_INSTRUCTIONS = `Review the agent's recent actions and claims for a concrete, consequential mistake it can correct now. Prioritize factual contradictions and explicit user constraints over stylistic or efficiency advice.
@@ -463,6 +463,8 @@ export default definePluginEntry({
     const sessions = new Map();
     /** runId -> { sessionKey, calls, evidence } (tool path) */
     const runs = new Map();
+    /** sessionKey -> { runId, prompt, rows }: the chat as the running turn sees it, for when a background read comes back empty */
+    const heard = new Map();
     const guardedWarnedAt = new Map();
     const warnedAgents = new Set();
     let logKeyWarned = false;
@@ -476,10 +478,18 @@ export default definePluginEntry({
         sessions.delete(key);
       }
       for (const [id, r] of runs) if (sessionKey === undefined || r.sessionKey === sessionKey) runs.delete(id);
+      for (const key of heard.keys()) if (sessionKey === undefined || key === sessionKey) heard.delete(key);
       if (sessionKey === undefined) {
         guardedWarnedAt.clear();
         warnedAgents.clear();
       } else guardedWarnedAt.delete(sessionKey);
+    }
+
+    // With gateway.roles set, OpenClaw returns an empty chat to a local plugin's background read (no error).
+    // The stored chat still wins when it is readable, so setups without roles behave as before.
+    async function readChat(sessionKey, limit) {
+      const { messages } = await api.runtime.subagent.getSessionMessages({ sessionKey, limit });
+      return messages?.length ? messages : (heard.get(sessionKey)?.rows.slice(-limit) ?? messages);
     }
 
     const audit = (sessionKey, s, state, model, usage) =>
@@ -548,7 +558,7 @@ export default definePluginEntry({
       );
       let r;
       try {
-        const { messages } = await api.runtime.subagent.getSessionMessages({ sessionKey, limit: 300 });
+        const messages = await readChat(sessionKey, 300);
         const transcript = formatTranscript(messages);
         if (!transcript) {
           warn(`review skipped session=${sessionKey}: empty transcript`);
@@ -684,7 +694,7 @@ export default definePluginEntry({
 
       let messages;
       try {
-        ({ messages } = await raceAbort(api.runtime.subagent.getSessionMessages({ sessionKey, limit: 1000 }), deadline));
+        messages = await raceAbort(readChat(sessionKey, 1000), deadline);
       } catch (err) {
         warn(`consult transcript read failed session=${sessionKey}: ${errText(err)}`);
         return render(unavailable(deadline.aborted ? code(err) : "transcript_unavailable"), c.toolTimeoutMs);
@@ -897,6 +907,21 @@ export default definePluginEntry({
       { eligibleTriggers: ["user"] },
     );
 
+    api.on("llm_input", (event, ctx) => {
+      const { sessionKey, runId } = ctx;
+      if (!sessionKey || !runId || isExcluded(sessionKey, cfg())) return;
+      const prompt = event.prompt ?? "";
+      // OpenClaw puts its own context first in the prompt, so the tail holds the person's words.
+      heard.set(sessionKey, { runId, prompt, rows: [...(event.historyMessages ?? []), { role: "user", content: prompt.slice(-5000) }] });
+    });
+    // Synchronous hook: must not return a value, or it would rewrite the saved message.
+    api.on("before_message_write", ({ message }, ctx) => {
+      const h = heard.get(ctx.sessionKey);
+      // The turn's own prompt can be saved after llm_input; it is already in rows.
+      if (!h || (message.role === "user" && h.prompt.includes(textOf(message.content)))) return;
+      if (h.rows.push(message) > 1000) h.rows.shift();
+    });
+
     api.agent.events.registerAgentEventSubscription({
       id: `${PLUGIN_ID}-runs`,
       description: "Counts tool calls in allowlisted user runs and reviews when a trigger is due.",
@@ -905,7 +930,10 @@ export default definePluginEntry({
       payload: "metadata",
       handle: (event, ctx) => {
         const phase = event.data.phase;
-        if (event.stream === "lifecycle" && (phase === "end" || phase === "error")) runs.delete(event.runId);
+        if (event.stream === "lifecycle" && (phase === "end" || phase === "error")) {
+          runs.delete(event.runId);
+          for (const [key, h] of heard) if (h.runId === event.runId) heard.delete(key);
+        }
         const sessionKey = ctx.getRunContext(RUN_CONTEXT_NAMESPACE)?.sessionKey;
         if (typeof sessionKey !== "string") return;
         if (event.stream === "lifecycle" && phase === "start") {
